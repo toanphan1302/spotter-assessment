@@ -1,0 +1,12 @@
+model,setting,days20_10,jul_aug,new_cities,sep_oct,pct_sep_oct
+Ensemble: top 3 on Jul-Aug,average,104.33,74.11,95.89,61.42,1.78
+Formula + small trees,"1500 trees, 4 groups",104.33,74.11,95.54,61.47,1.77
+XGBoost,"1500 trees, depth 2",104.49,74.31,101.09,61.82,1.79
+Gradient boosting (sklearn),"1500 trees, 4 groups",104.9,75.0,96.5,61.99,1.81
+Ensemble: boosting x3 + forest + SVM,average,104.27,74.95,96.21,62.06,1.78
+LightGBM,"1500 trees, 4 groups",104.84,74.92,96.25,62.1,1.81
+Linear regression,combinations of 3,105.61,76.9,96.61,63.47,1.84
+SVM,"C=10, gamma=0.01",105.67,79.69,97.11,64.3,1.84
+Random forest,"min 3 loads, 40% of columns",107.73,81.87,100.95,69.75,1.98
+Nearest neighbors,40 neighbors,107.81,82.61,103.64,71.11,2.31
+Decision tree,min 60 loads per group,113.86,91.2,109.83,78.89,2.43
