@@ -97,7 +97,7 @@ whether extra complexity earns its place.
 
 | Method | How it guesses | Question it answers |
 |---|---|---|
-| Linear regression | One formula: each input adds or removes some cost | Is a simple formula enough? This is the baseline |
+| Linear regression | One formula: each input raises or lowers the price per mile | Is a simple formula enough? This is the baseline |
 | Nearest neighbors | Averages the most similar past loads | Is it enough to look up similar loads? |
 | Decision tree | A chain of yes/no questions | Do simple if/then rules explain the price? |
 | Random forest | Averages 200 different trees | Does averaging fix the weakness of a single tree? |
@@ -124,8 +124,13 @@ misses real patterns. Too much detail memorizes the training loads and fails on 
 | Formula + small trees | 300 to 1,500 trees; 4 to 15 groups per tree | The formula does most of the work, so only small trees are tried | 1,500 trees, 4 groups | $74.1 to $74.5 |
 
 SVM is slow, so its settings are chosen on a sample of 15,000 loads. Its best setting then learns from
-all the loads. The ensembles have no settings: one uses five models fixed in advance, the other uses the
-three best methods on Jul-Aug.
+all the loads.
+
+An ensemble is not one model. It runs several complete models and averages their prices, so it has no settings of its own:
+
+- **Top 3 on Jul-Aug**: the three methods with the lowest Jul-Aug miss (Formula + small trees, XGBoost and LightGBM).
+- **Three boosting models, forest and SVM**: five models fixed in advance (XGBoost, LightGBM, gradient boosting
+  (sklearn), random forest and SVM).
 
 ## Results
 
@@ -143,6 +148,9 @@ three best methods on Jul-Aug.
 | 10 | Nearest neighbors | $71.1 | 2.31% | $103.6 |
 | 11 | Decision tree | $78.9 | 2.43% | $109.8 |
 
+The ranking uses the dollar miss (RMSE), where big misses count extra. The average % off counts every load equally, so
+the two scores can put close methods in a different order.
+
 What this tells us:
 
 - **The price is mostly a formula.** Linear regression with combined inputs is only about $2 behind the best.
@@ -158,6 +166,25 @@ The full table is in `results/final_comparison.csv`.
 We chose **Formula + small trees**. It is practically tied with the first place ($61.5 against $61.4), but it is one model
 instead of an average of three, so it is simpler to run and explain.
 
+It works in two steps:
+
+1. **The formula** is linear regression, a standard method built into the sklearn library. We chose the inputs and let them
+   work in pairs, such as distance with truck type. The computer found the number to multiply each one by.
+2. **The small trees** correct the formula. A tree is a short list of yes/no questions that sorts loads into groups and
+   gives each group a small correction. Each tree has only 4 groups and learns from the errors that are still left.
+
+The formula alone misses by $67.3 on Sep-Oct. With the trees, the miss falls to $61.5.
+
+One real September load (Los Angeles to El Paso, 616.2 miles, Dry Van, 23,863 lb):
+
+| Step | Result |
+|---|---|
+| Formula guess | $2.146 per mile |
+| All tree corrections together | -2.3% |
+| Corrected price per mile | $2.096 per mile |
+| Multiply by 616.2 miles | **$1,291** |
+| Real price | $1,273 |
+
 ```
 TRAIN    48,000 loads, Jan-Oct
              |  clean: fix negative weights, leave out missing weights and strange prices
@@ -170,7 +197,7 @@ TRAIN    48,000 loads, Jan-Oct
              v
          1,500 small trees learn to correct it
 
-PREDICT  new load -> same inputs -> formula guess + tree corrections = price per mile -> x distance = price
+PREDICT  new load -> same inputs -> formula guess, adjusted by the trees = price per mile -> x distance = price
 ```
 
 The final model learns from all the cleaned Jan-Oct loads, so it also uses the most recent months.
