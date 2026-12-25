@@ -194,7 +194,7 @@ Sep-Oct miss is about $631 instead of $61.5.
 | `results/final_comparison.csv` | Ranked results |
 | `data/` | Assessment data |
 | `score.py` | Assessment format checker and chart maker (unchanged) |
-| `docs/` | Assessment instructions |
+| `docs/` | Assessment instructions and the Word report |
 
 ## How to run
 
