@@ -60,6 +60,20 @@ def strange_prices(d):
     return (y - p).abs().to_numpy() > np.log(2)
 
 
+def inputs(d, typical_weight):
+    """Everything the model sees: the load features plus the weekday."""
+    x = features(d, typical_weight)
+    for k in range(1, 7):
+        x[f"weekday_{k}"] = (d.date.dt.dayofweek == k).astype(float)
+    return x
+
+
+def clean(d):
+    """Training rows only: drop missing weights and strange prices."""
+    d = d[d.weight.notna()]
+    return d[~strange_prices(d)]
+
+
 def split(d, name):
     month, day = d.date.dt.month, d.date.dt.day
     if name == "days20_10":
@@ -152,18 +166,11 @@ def prep():
     odd = strange_prices(d)
     for name in [TUNE, FINAL, *EXTRA]:
         tr, te = split(d, name)
-        a = d[tr & d.weight.notna()]
-        a = a[~strange_prices(a)]  # judged from training rows only
+        a = clean(d[tr])  # strange prices are judged from training rows only
         b = d[te]
         typical = a.weight.abs().median()
 
-        def inputs(z):
-            f = features(z, typical)
-            for k in range(1, 7):
-                f[f"weekday_{k}"] = (z.date.dt.dayofweek == k).astype(float)
-            return f
-
-        pd.to_pickle(dict(x=inputs(a), y=np.log(a.posted_rate / a.distance), xt=inputs(b),
+        pd.to_pickle(dict(x=inputs(a, typical), y=np.log(a.posted_rate / a.distance), xt=inputs(b, typical),
                           distance=b.distance.to_numpy(), price=b.posted_rate.to_numpy(), odd=odd[te.to_numpy()]),
                      OUT / f"prep_{name}.pkl")
         print(name, f"train {len(a):,} test {len(b):,}", flush=True)

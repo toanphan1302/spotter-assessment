@@ -17,10 +17,8 @@ The goal, from the [assessment instructions](docs/Freight_Rate_ML_Assessment.pdf
 2. Run the trained model on all 12,000 loads in `data/validation.csv` and save the predicted prices in
    `validation_predictions.csv`.
 
-The repo will also make a small chart of the predicted price for each day in December. It uses one fixed load from
+The repo also makes a small chart of the predicted price for each day in December. It uses one fixed load from
 `data/december_chart_inputs.csv` (Lexington to Fort Wayne, 360 miles, Dry Van, 32,000 lb) and changes only the date.
-
-**Status:** the methods are trained and compared. The final model, the predictions and the chart are the next step.
 
 ## The data
 
@@ -155,11 +153,44 @@ What this tells us:
 
 The full table is in `results/final_comparison.csv`.
 
+## Final model
+
+We chose **Formula + small trees**. It is practically tied with the first place ($61.5 against $61.4), but it is one model
+instead of an average of three, so it is simpler to run and explain.
+
+```
+TRAIN    48,000 loads, Jan-Oct
+             |  clean: fix negative weights, leave out missing weights and strange prices
+             v
+         47,026 loads
+             |  inputs: distance, coordinates, truck type, weight, weekday
+             v
+         formula learns the price per mile
+             |  what the formula got wrong
+             v
+         1,500 small trees learn to correct it
+
+PREDICT  new load -> same inputs -> formula guess + tree corrections = price per mile -> x distance = price
+```
+
+The final model learns from all the cleaned Jan-Oct loads, so it also uses the most recent months.
+
+The December chart file has city names but no coordinates, so each city's coordinates come from the training loads.
+
+![Predicted price for each day in December](scorer_results/candidate_december.png)
+
+Strange prices cannot be predicted: nothing in the data shows which loads will have one. With them included, the
+Sep-Oct miss is about $631 instead of $61.5.
+
 ## Files
 
 | Path | What it is |
 |---|---|
 | `train_and_compare.py` | Cleaning, training, comparison and winner |
+| `predict.py` | Trains the final model and makes the predictions |
+| `validation_predictions.csv` | Predicted prices for the 12,000 loads |
+| `december_predictions.csv` | Predicted prices for the 31 December days |
+| `scorer_results/candidate_december.png` | December chart |
 | `results/final_comparison.csv` | Ranked results |
 | `data/` | Assessment data |
 | `score.py` | Assessment format checker and chart maker (unchanged) |
@@ -174,6 +205,11 @@ python -m venv .venv
 .venv/Scripts/activate            # Mac or Linux: source .venv/bin/activate
 python -m pip install -r requirements.txt
 python train_and_compare.py       # train every model, compare them, show the winner
+python predict.py                 # train the final model and save the predictions
+python score.py --predictions validation_predictions.csv --december-predictions december_predictions.csv
 ```
 
-Results are saved as they finish, so a rerun continues where it stopped. Add `--fresh` to start again.
+`predict.py` works on its own; the comparison does not have to run first. The last command checks both files and draws the
+chart.
+
+Comparison results are saved as they finish, so a rerun continues where it stopped. Add `--fresh` to start again.
