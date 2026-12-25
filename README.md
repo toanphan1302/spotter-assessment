@@ -1,21 +1,75 @@
 # Freight rate prediction
 
-Predict the price of a truck load from its distance, locations, truck type, weight and weekday.
+## What this repo is about
 
-## Run
+A shipper pays a truck company to move a load from one city to another. The price depends on things like
+the distance, the type of truck and the weight. This repo trains a machine learning model that learns from
+past loads and predicts the price of new ones.
 
-Python 3.13 was used.
+It is a solution to the Spotter Machine Learning Engineer assessment.
 
-```bash
-python -m venv .venv
-.venv/Scripts/activate            # Mac or Linux: source .venv/bin/activate
-python -m pip install -r requirements.txt
-python train_and_compare.py       # train every model, compare them, show the winner
+## Purpose
+
+1. **Predict** the price (`posted_rate`) of 12,000 loads from Nov-Dec 2025, where the real price is hidden.
+2. **Show** how the predicted price changes by day in December for one fixed load: Lexington to Fort Wayne,
+   360 miles, Dry Van, 32,000 lb.
+3. **Prove** that the model works on loads it has not seen, using a fair test.
+
+**Status:** the methods are trained and compared. The final model and the two prediction files are the next step.
+
+## The data
+
+One row is one truck load.
+
+| File | Loads | Dates | Has the price? |
+|---|---|---|---|
+| `data/train_test.csv` | 48,000 | Jan-Oct 2025 | Yes, we learn from it |
+| `data/validation.csv` | 12,000 | Nov-Dec 2025 | No, we predict it |
+
+| Column | Meaning | Used by the model? |
+|---|---|---|
+| `load_id` | Name of the load | No, it is only a label |
+| `pickup`, `delivery` | Start and end city | No, the coordinates are used instead |
+| `pickup_lat`, `pickup_lon`, `delivery_lat`, `delivery_lon` | Map coordinates of both cities | Yes |
+| `distance` | Miles | Yes |
+| `equipment` | Truck type: Dry Van, Reefer (cooled) or Flatbed (open) | Yes |
+| `weight` | Pounds | Yes, after cleaning |
+| `date` | Date of the load | Only the weekday |
+| `market_index` | A market level number, not explained in the files | No |
+| `quote_signal` | Looks like a price per mile hint | No |
+| `posted_rate` | Price in dollars | This is what we predict |
+
+## How we solve it
+
+```
+raw loads -> 1. clean -> 2. choose inputs -> 3. predict price per mile -> 4. compare methods -> best method
 ```
 
-Results are saved as they finish, so a rerun continues where it stopped. Add `--fresh` to start again.
+### 1. Clean the data
 
-## How models are compared
+| Problem | Jan-Oct loads | What we do | Why |
+|---|---|---|---|
+| Negative weight | 292 | Remove the minus sign | Without the sign, these weights look like the normal ones |
+| Missing weight | 300 | Do not train on them. When predicting, use the median weight | Every load we predict still needs a price |
+| Strange price, more than 2x away from similar loads | About 1.4% | Do not train on them | A few extreme prices would pull the model away from normal prices |
+
+### 2. Choose the inputs
+
+- **Coordinates, not city names.** 8 cities in the Nov-Dec loads never appear in Jan-Oct. A name the model has
+  never seen tells it nothing, but a position on the map does.
+- **Weekday, not month or day of the year.** The weekday lowered the error on both later-month tests. Month and day of
+  the year raised it.
+- **No `quote_signal`.** It follows the price per mile in some months, moves the opposite way in others, and is noise
+  in the rest. A model that trusts it would fail when it changes again.
+- **No `market_index`.** It helped a little on Jul-Aug but made Sep-Oct much worse.
+
+### 3. Predict the price per mile
+
+The model predicts the price per mile, and we multiply it by the distance. Short and long loads are then on the same
+scale, which is easier to learn. The model works with the logarithm of the price per mile, so an error of 5% counts
+the same for a cheap load and an expensive one.
+
+### 4. Compare methods
 
 Every method gets the same cleaned loads and the same inputs, and predicts the same thing (price per
 mile, then multiplied by distance). So a difference in score comes from the method, not from the data.
@@ -33,7 +87,7 @@ Later months are always the ones guessed, because the real task is to predict No
 The score is RMSE in dollars: the typical miss, where big misses count more. Lower is better. It leaves
 out the roughly 1.4% of loads whose price is more than 2x away from what similar loads cost.
 
-## Why these methods
+#### Why these methods
 
 Each method tests a different idea about how prices work. They go from simple to complex, so we can see
 whether extra complexity earns its place.
@@ -49,7 +103,7 @@ whether extra complexity earns its place.
 | Formula + small trees | The formula guesses first, then small trees fix what it missed | Is the price mostly a formula plus small corrections? |
 | Ensembles | Average the guesses of several models | Do different models cancel out each other's errors? |
 
-## What we compare inside each method
+#### What we compare inside each method
 
 For each method we change the settings that control how much detail it can learn. Too little detail
 misses real patterns. Too much detail memorizes the training loads and fails on new ones.
@@ -105,3 +159,16 @@ The full table is in `results/final_comparison.csv`.
 | `data/` | Assessment data |
 | `score.py` | Assessment format checker and chart maker (unchanged) |
 | `docs/` | Assessment instructions |
+
+## How to run
+
+Python 3.13 was used.
+
+```bash
+python -m venv .venv
+.venv/Scripts/activate            # Mac or Linux: source .venv/bin/activate
+python -m pip install -r requirements.txt
+python train_and_compare.py       # train every model, compare them, show the winner
+```
+
+Results are saved as they finish, so a rerun continues where it stopped. Add `--fresh` to start again.
