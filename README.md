@@ -17,16 +17,7 @@ The goal, from the [assessment instructions](docs/Freight_Rate_ML_Assessment.pdf
 2. Run the trained model on all 12,000 loads in `data/validation.csv` and save the predicted prices in
    `validation_predictions.csv`.
 
-**What must be submitted**
-
-| Item | Content |
-|---|---|
-| GitHub repository | Code, dependencies and run instructions |
-| `validation_predictions.csv` | Exactly two columns: `load_id,predicted_rate` |
-| Report (PDF or DOCX) | How the data was split and checked, and the December chart made by `score.py` |
-| Video, 2-3 minutes | Data findings, data problems and fixes, why this model, how the data was split, code walkthrough |
-
-The December chart is a small extra output for the report. It uses one fixed load from
+The repo will also make a small chart of the predicted price for each day in December. It uses one fixed load from
 `data/december_chart_inputs.csv` (Lexington to Fort Wayne, 360 miles, Dry Van, 32,000 lb) and changes only the date.
 
 **Status:** the methods are trained and compared. The final model, the predictions and the chart are the next step.
